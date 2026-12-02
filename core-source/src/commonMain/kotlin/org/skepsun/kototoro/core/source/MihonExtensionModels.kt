@@ -28,6 +28,8 @@ data class MihonSourceDescriptor(
     @Serializable(with = SourceLongSerializer::class) val sourceId: Long,
     val displayName: String,
     val supportsLatest: Boolean,
+    /** The site the source reads (`HttpSource.baseUrl`), so a host can fall back to its favicon; null when it has none. */
+    val baseUrl: String? = null,
 )
 
 @Serializable

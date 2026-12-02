@@ -953,7 +953,11 @@ private fun jsonListing(source: org.skepsun.kototoro.desktop.runtime.DesktopJson
 )
 
 private fun mihonListing(source: MihonSourceDescriptor, ecosystem: SourceEcosystem) =
-    SourceListing(source.source, source.displayName, ecosystem, source.supportsLatest, source.sourceId)
+    SourceListing(
+        source.source, source.displayName, ecosystem, source.supportsLatest, source.sourceId,
+        // No launcher icon in the jar (a jar built without resources): the site's own favicon answers instead.
+        siteUrl = source.baseUrl,
+    )
 
 private fun parserListing(info: ParserSourceInfo) = SourceListing(
     info.source,

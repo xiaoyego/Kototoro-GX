@@ -153,6 +153,9 @@ class MihonJarRegistry(
                     MihonSourceDescriptor(
                         SourceRef(prefix + id, language, if (metadata.isNsfw) "HENTAI_$kind" else kind),
                         id, name, latest,
+                        // Only a real site address counts; a catalogue source without one keeps the letter tile.
+                        runCatching { instance.javaClass.getMethod("getBaseUrl").invoke(instance) as? String }.getOrNull()
+                            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") },
                     )
                 }
                 val keys = descriptors.map { it.source.name }
