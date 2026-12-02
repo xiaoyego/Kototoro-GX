@@ -92,9 +92,9 @@ private const val TAP_GRID_PREFIX = "tap_grid."
 /** Android's two adult quick-filter chips, which only exist while adult works may be recommended. */
 private val AdultChips = setOf<DesktopSuggestionFilter>(DesktopSuggestionFilter.Adult, DesktopSuggestionFilter.Safe)
 
-/** Lists that open details as a floating preview and get it back on dismiss. */
 private const val LAST_TRACKER_RUN = "last_tracker_run"
 private const val LAST_SUGGESTIONS_RUN = "last_suggestions_run"
+private const val DETAILS_FRESH_MS = 3 * 60_000L
 /** Android's key: the genres the last successful suggestions run asked for, reused until a refresh is requested. */
 private const val SUGGESTIONS_ROTATION_SEED = "suggestions_rotation_seed"
 private const val LAST_APP_UPDATE_CHECK = "last_app_update_check"
@@ -120,6 +120,7 @@ private const val GLOBAL_SEARCH_CONCURRENCY = 4
 /** The preference holding the earlier queries, one per line, newest first. */
 private const val SEARCH_HISTORY_KEY = "history"
 
+/** Lists that open details as a floating preview and get it back on dismiss. */
 internal val DetailsOrigins = setOf(DesktopScreen.HOME, DesktopScreen.FEED, DesktopScreen.EXPLORE, DesktopScreen.LIBRARY,
     DesktopScreen.HISTORY, DesktopScreen.BOOKMARKS, DesktopScreen.UPDATED, DesktopScreen.SUGGESTIONS, DesktopScreen.SEARCH)
 
@@ -547,6 +548,8 @@ class DesktopController(
     private var mirrorProbeJob: Job? = null
     /** The related-works request of the open details; a new details cancels the old one. */
     private var relatedJob: Job? = null
+    private var detailsRefreshJob: Job? = null
+    private val detailsFetchedAt = java.util.concurrent.ConcurrentHashMap<Long, Long>()
     private var globalSearchJob: Job? = null
     private val searchPreferences = session.storage.preferences.open("desktop_search")
     /** Android's community ratings and comments (§206); its own flows, never the operation gate. */
@@ -1548,11 +1551,65 @@ class DesktopController(
     fun details(content: SourceContent) = navigate { detailsOnIo(content) }
 
     private suspend fun detailsOnIo(content: SourceContent) {
+        detailsRefreshJob?.cancel()
         val previous = state.value
         val origin = if (previous.screen == DesktopScreen.DETAILS) previous.detailsOrigin
             else previous.screen.takeIf { it in DetailsOrigins }
+        // A work opened before has its chapters on disk: show that copy at once and let the source answer in the
+        // background, off the operation gate, so the page is usable meanwhile (its buttons are disabled while the gate
+        // is busy). A work never opened has nothing to show yet and still waits for the source.
+        val stored = session.library.find(content.id)?.takeIf { !it.chapters.isNullOrEmpty() }
+        if (stored != null) {
+            publishDetails(stored, origin, refresh = false)
+            loadRelatedWorks(stored)
+            val fetchedAt = detailsFetchedAt[stored.id]
+            val fresh = fetchedAt != null && System.currentTimeMillis() - fetchedAt < DETAILS_FRESH_MS
+            if (!fresh) detailsRefreshJob = scope.launch { refreshDetails(content, stored.id) }
+            return
+        }
         val details = session.sources.getDetails(content, SourceDetailsFetchMode.FORCE_REFRESH)
         session.library.save(details)
+        detailsFetchedAt[content.id] = System.currentTimeMillis()
+        publishDetails(details, origin, refresh = false)
+        loadRelatedWorks(details)
+    }
+
+    /**
+     * The source's answer for a details page that was opened from its stored copy. Only the work still on screen takes
+     * it, and only the chapter list and metadata change: what the reader already did on the page (an expanded
+     * description, a picked branch) stays. A failure leaves the stored copy on screen with the error shown.
+     */
+    private suspend fun refreshDetails(content: SourceContent, shownId: Long) {
+        try {
+            val details = session.sources.getDetails(content, SourceDetailsFetchMode.FORCE_REFRESH)
+            gate.withLock {
+                val current = state.value
+                if (current.screen != DesktopScreen.DETAILS || current.content?.id != shownId) return@withLock
+                session.library.save(details)
+                detailsFetchedAt[content.id] = System.currentTimeMillis()
+                publishDetails(details, current.detailsOrigin, refresh = true, shownId = shownId)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            val diagnostic = if (error is SourceRemoteException && error.error.code == SourceErrorCode.RUNTIME_FAILURE) {
+                session.sourceDiagnostics.message(error.requestId)
+            } else null
+            mutableState.update {
+                if (it.screen == DesktopScreen.DETAILS && it.content?.id == shownId) {
+                    it.copy(error = diagnostic ?: error.message ?: error.javaClass.simpleName)
+                } else it
+            }
+        }
+    }
+
+    /** Puts [details] on the details page with this work's favourite flag, progress, bookmarks and branch. */
+    private suspend fun publishDetails(
+        details: SourceContent,
+        origin: DesktopScreen?,
+        refresh: Boolean,
+        shownId: Long = details.id,
+    ) {
         val favourite = session.library.isFavourite(details.id)
         val progress = session.library.progress(details.id)
         val chapterId = progress?.let { recoverHistoryChapterId(false, it.chapterId, it.parentChapterId,
@@ -1561,11 +1618,18 @@ class DesktopController(
         val branch = resolvePreferredChapterBranch(details.chapters.orEmpty(), SourceChapter::branch,
             SourceChapter::id, chapterId, desktopChapterBranchLocales())
         val readingTime = estimatedReadingTime(details, progress?.percent)
-        mutableState.update { it.copy(screen = DesktopScreen.DETAILS, content = details,
-            detailsOrigin = origin, detailsExpanded = false, isFavourite = favourite, chapterBranch = branch,
-            detailsChapterId = chapterId, detailsFurthestChapterId = progress?.furthestChapterId?.takeIf { it != 0L },
-            bookmarks = bookmarks, detailsReadingTime = readingTime) }
-        loadRelatedWorks(details)
+        mutableState.update {
+            // A refresh may arrive after the reader left or opened another work; it never takes the screen back.
+            if (refresh && (it.screen != DesktopScreen.DETAILS || it.content?.id != shownId)) return@update it
+            val keepBranch = refresh && it.chapterBranch != null &&
+                details.chapters.orEmpty().any { chapter -> chapter.branch == it.chapterBranch }
+            it.copy(screen = DesktopScreen.DETAILS, content = details,
+                detailsOrigin = if (refresh) it.detailsOrigin else origin,
+                detailsExpanded = if (refresh) it.detailsExpanded else false, isFavourite = favourite,
+                chapterBranch = if (keepBranch) it.chapterBranch else branch,
+                detailsChapterId = chapterId, detailsFurthestChapterId = progress?.furthestChapterId?.takeIf { id -> id != 0L },
+                bookmarks = bookmarks, detailsReadingTime = readingTime)
+        }
     }
 
     /**
@@ -2282,6 +2346,7 @@ class DesktopController(
 
     internal fun dismissDetails() = navigate {
         // Closing the page ends its related search too; nothing on screen would show the answer.
+        detailsRefreshJob?.cancel()
         relatedJob?.cancel()
         val origin = state.value.detailsOrigin ?: DesktopScreen.EXPLORE
         val library = if (origin == DesktopScreen.LIBRARY || origin == DesktopScreen.HISTORY) {

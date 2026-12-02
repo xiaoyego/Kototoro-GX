@@ -1,9 +1,10 @@
 name: macOS Package
 
 on:
-  # A manual run builds the macOS DMGs alone. They need the pinned compatibility JARs, which only the Windows package
-  # job produces, so a manual run without `compatibility-artifact` builds Windows first. Leave `ref` empty to build the
-  # branch the run was started from.
+  # Fork variant: a manual run builds the Apple Silicon (arm64) DMG alone and never builds Windows. The pinned
+  # compatibility JARs are platform-independent, so they are taken from the upstream Windows release ZIP instead; the
+  # SHA-256 pins in `mihon-desktop-compat/windows-runtime-pins.properties` still decide whether they are accepted.
+  # Leave `ref` empty to build the branch the run was started from.
   workflow_dispatch:
     inputs:
       ref:
@@ -15,6 +16,11 @@ on:
         description: 'Package channel: nightly or release'
         required: false
         default: 'nightly'
+        type: string
+      compat-release-tag:
+        description: 'Upstream release tag whose Windows ZIP supplies the compatibility JARs (empty: latest release)'
+        required: false
+        default: ''
         type: string
   workflow_call:
     secrets:
@@ -42,7 +48,8 @@ on:
 
 jobs:
   windows:
-    if: inputs.compatibility-artifact == ''
+    # Fork variant: never rebuild Windows here; the build job below takes the JARs from the upstream release.
+    if: ${{ false }}
     permissions:
       contents: read
     uses: ./.github/workflows/windows-build.yml
@@ -63,8 +70,6 @@ jobs:
         include:
           - runner: macos-15
             arch: arm64
-          - runner: macos-15-intel
-            arch: x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
@@ -92,11 +97,29 @@ jobs:
       - name: Prepare Android SDK platform
         run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
 
+      # Called from another workflow with the Windows artifact of the same run: unchanged upstream behaviour.
       - name: Download Windows package
+        if: ${{ inputs.compatibility-artifact != '' }}
         uses: actions/download-artifact@v7
         with:
-          name: ${{ inputs.compatibility-artifact || needs.windows.outputs.artifact-name }}
+          name: ${{ inputs.compatibility-artifact }}
           path: ${{ runner.temp }}/windows-package
+
+      # Manual run: take the Windows ZIP of an upstream release (public repository, no extra permission needed).
+      # Exactly one ZIP must land in the folder; the next step verifies every JAR against the pinned SHA-256 values.
+      - name: Download upstream Windows package
+        if: ${{ inputs.compatibility-artifact == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.compat-release-tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/windows-package"
+          tag_args=()
+          if [ -n "$TAG" ]; then tag_args=("$TAG"); fi
+          gh release download "${tag_args[@]}" --repo Kototoro-app/Kototoro \
+            --pattern 'Kototoro-*-windows-x64-release.zip' --dir "$RUNNER_TEMP/windows-package"
+          ls -l "$RUNNER_TEMP/windows-package"
 
       - name: Extract pinned compatibility JARs
         run: |
