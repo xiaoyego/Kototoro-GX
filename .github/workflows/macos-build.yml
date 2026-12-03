@@ -127,7 +127,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/windows-package"
           tag_args=()
           if [ -n "$TAG" ]; then tag_args=("$TAG"); fi
-          gh release download "${tag_args[@]}" --repo Kototoro-app/Kototoro \
+          gh release download ${tag_args[@]+"${tag_args[@]}"} --repo Kototoro-app/Kototoro \
             --pattern 'Kototoro-*-windows-x64-release.zip' --dir "$RUNNER_TEMP/windows-package"
           ls -l "$RUNNER_TEMP/windows-package"
 
