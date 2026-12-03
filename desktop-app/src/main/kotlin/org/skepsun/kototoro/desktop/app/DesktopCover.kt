@@ -145,3 +145,14 @@ internal fun DesktopArtworkBackground(
         }
     }
 }
+
+/** The page background of Android's artwork style: the cover, blurred, shown at [opacity] over the canvas. */
+@Composable
+internal fun DesktopPageArtwork(content: SourceContent, cache: DesktopCovers, opacity: Float, blur: androidx.compose.ui.unit.Dp,
+    modifier: Modifier) {
+    val image = rememberDesktopCover(content, cache, large = true).bitmap ?: return
+    Box(modifier.clipToBounds()) {
+        Image(image, null, contentScale = ContentScale.Crop, alpha = opacity.coerceIn(0f, 1f),
+            modifier = Modifier.fillMaxSize().blur(blur).testTag("page-artwork"))
+    }
+}

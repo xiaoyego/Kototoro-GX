@@ -171,7 +171,7 @@ enum class DesktopScreen {
     RECOMMENDATIONS, EXTENSIONS, READER_SETTINGS, SOURCE_SETTINGS, TAG_BLACKLIST, READING_STATS, MORE, STORAGE,
     PLAYBACK_SETTINGS, PROXY_SETTINGS, CHANGELOG, CRASH_LOGS, REPLACE_RULES, DICTIONARY_RULES,
     DOWNLOAD_SETTINGS, NAV_CONFIG, DATA_CLEANUP, SERVICES, SETUP_WIZARD, SOURCE_TEST, EXTENSION_SETTINGS, BOOKMARKS, UPDATED, SUGGESTIONS,
-    SEARCH, DUPLICATES, GLASS_SETTINGS,
+    SEARCH, DUPLICATES, GLASS_SETTINGS, APPEARANCE_SETTINGS,
 }
 
 /**
@@ -188,6 +188,7 @@ internal val DesktopScreen.settingsBackTag: String?
         DesktopScreen.DOWNLOAD_SETTINGS -> "downloads-settings-back"
         DesktopScreen.NAV_CONFIG -> "nav-config-back"
         DesktopScreen.GLASS_SETTINGS -> "glass-settings-back"
+        DesktopScreen.APPEARANCE_SETTINGS -> "appearance-settings-back"
         DesktopScreen.CHANGELOG -> "changelog-back"
         DesktopScreen.CRASH_LOGS -> "crash-logs-back"
         DesktopScreen.PROXY_SETTINGS -> "proxy-settings-back"
@@ -232,6 +233,8 @@ data class DesktopAppState(
     val screen: DesktopScreen = DesktopScreen.EXPLORE,
     val appearance: DesktopAppearance = DesktopAppearance.SYSTEM,
     val interfaceStyle: DesktopInterfaceStyle = DesktopInterfaceStyle.MATERIAL,
+    /** Android's appearance options the desktop draws (page artwork, black dark theme, card progress). */
+    val look: DesktopLook = DesktopLook(),
     /** The saved interface language tag; null follows the system language. */
     val language: String? = null,
     /**
@@ -485,6 +488,7 @@ class DesktopController(
         interfaceStyle = DesktopInterfaceStyle.entries.firstOrNull {
             it.name == (appearancePreferences.snapshot()["interface_style"] as? SourcePreferenceValue.Text)?.value
         } ?: DesktopInterfaceStyle.MATERIAL,
+        look = DesktopLook.from(appearancePreferences.snapshot()),
         language = restoredLanguage(),
         disabledSources = session.disabledSources(),
         sourceNsfwOverrides = session.sourceNsfwOverrides(),
@@ -3260,6 +3264,15 @@ class DesktopController(
 
     /** Android's nav configuration screen: the rail reads [navSettings] and always appends 更多 after it. */
     internal val navSettings = session.navigationPreferences.settings
+
+    fun showAppearanceSettings() = navigate { mutableState.update { it.copy(screen = DesktopScreen.APPEARANCE_SETTINGS) } }
+
+    internal fun look(value: DesktopLook) {
+        mutableState.update { it.copy(look = value) }
+        if (!appearancePreferences.edit(SourcePreferenceEdit(changes = value.toPreferences()))) {
+            mutableState.update { it.copy(error = desktopText("settings.appearanceSaveFailed")) }
+        }
+    }
 
     fun showGlassSettings() = navigate { mutableState.update { it.copy(screen = DesktopScreen.GLASS_SETTINGS) } }
 

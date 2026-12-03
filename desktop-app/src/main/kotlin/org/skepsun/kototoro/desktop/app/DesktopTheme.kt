@@ -55,7 +55,8 @@ internal val Warn: Color @Composable get() = if (LocalDesktopDark.current) Color
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DesktopTheme(appearance: DesktopAppearance = DesktopAppearance.SYSTEM,
-    interfaceStyle: DesktopInterfaceStyle = DesktopInterfaceStyle.MATERIAL, content: @Composable () -> Unit) {
+    interfaceStyle: DesktopInterfaceStyle = DesktopInterfaceStyle.MATERIAL, blackDark: Boolean = false,
+    content: @Composable () -> Unit) {
     val dark = when (appearance) {
         DesktopAppearance.SYSTEM -> isSystemInDarkTheme()
         DesktopAppearance.LIGHT -> false
@@ -64,8 +65,9 @@ internal fun DesktopTheme(appearance: DesktopAppearance = DesktopAppearance.SYST
     val colorScheme = if (dark) darkColorScheme(
         primary = Color(0xFFA9C7FF), onPrimary = Color(0xFF003062),
         secondary = Color(0xFF82D3EB), onSecondary = Color(0xFF003441),
-        background = Color(0xFF10131B), onBackground = Color(0xFFE8E6EF),
-        surface = Color(0xFF242733), onSurface = Color(0xFFE8E6EF),
+        // Android's pure black dark theme lifts the surfaces from black instead of from the blue-grey.
+        background = if (blackDark) Color.Black else Color(0xFF10131B), onBackground = Color(0xFFE8E6EF),
+        surface = if (blackDark) Color(0xFF121214) else Color(0xFF242733), onSurface = Color(0xFFE8E6EF),
     ) else lightColorScheme(
         // Android's iOS primary is #007AFF. The darker blue keeps small desktop labels legible on light surfaces.
         primary = Color(0xFF0066D6), onPrimary = Color.White,

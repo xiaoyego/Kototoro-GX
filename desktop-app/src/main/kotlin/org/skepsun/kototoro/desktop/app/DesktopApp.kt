@@ -87,7 +87,8 @@ fun DesktopStartup(error: String?) = DesktopTheme {
 @Composable
 fun DesktopApp(controller: DesktopController, closing: Boolean = false, fullscreen: Boolean = false,
     onToggleFullscreen: (() -> Unit)? = null, onExitRequest: () -> Unit = {}) = DesktopTheme(controller.state.collectAsState().value.appearance,
-        controller.state.collectAsState().value.interfaceStyle) {
+        controller.state.collectAsState().value.interfaceStyle,
+        blackDark = controller.state.collectAsState().value.look.blackDark) {
     val state by controller.state.collectAsState()
     val challenges = controller.session.browserChallenges
     val challenge = challenges?.pending?.collectAsState()?.value
@@ -107,7 +108,14 @@ fun DesktopApp(controller: DesktopController, closing: Boolean = false, fullscre
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val backdrop = rememberLayerBackdrop()
         // Record the canvas before controls draw, so a glass surface never samples itself.
-        Box(Modifier.matchParentSize().layerBackdrop(backdrop).background(Canvas).background(desktopCanvasBrush()))
+        Box(Modifier.matchParentSize().layerBackdrop(backdrop).background(Canvas).background(desktopCanvasBrush())) {
+            // Android's artwork page background: the cover of the last read work, blurred, under every page.
+            val artwork = state.homeHistory.entries.firstOrNull()?.content
+            if (state.look.artworkBackground && artwork != null) {
+                DesktopPageArtwork(artwork, controller.session.covers, state.look.artworkOpacity / 100f,
+                    state.look.artworkBlur.dp, Modifier.matchParentSize())
+            }
+        }
         val glassModel by controller.glass.model.collectAsState()
         CompositionLocalProvider(LocalDesktopWindowWidth provides maxWidth, LocalDesktopBackdrop provides backdrop,
             org.skepsun.kototoro.core.ui.glass.LocalGlassTuning provides glassModel.tuning,
@@ -212,6 +220,7 @@ fun DesktopApp(controller: DesktopController, closing: Boolean = false, fullscre
                             DesktopScreen.DOWNLOAD_SETTINGS -> DesktopDownloadSettingsPage(controller, state)
                             DesktopScreen.NAV_CONFIG -> DesktopNavigationConfigPage(controller, state)
                             DesktopScreen.GLASS_SETTINGS -> DesktopGlassSettingsPage(controller, state)
+                            DesktopScreen.APPEARANCE_SETTINGS -> DesktopAppearanceSettingsPage(controller, state)
                             DesktopScreen.MORE -> DesktopMorePanel(controller, !closing, onExitRequest)
                         }
                         if (state.screen == DesktopScreen.DETAILS && state.detailsOrigin != null) {
@@ -316,7 +325,7 @@ private val OwnChromeScreens = setOf(DesktopScreen.LIBRARY, DesktopScreen.HISTOR
  */
 private val ScrollUnderScreens = setOf(DesktopScreen.MORE, DesktopScreen.SERVICES, DesktopScreen.READER_SETTINGS,
     DesktopScreen.SOURCE_SETTINGS, DesktopScreen.STORAGE, DesktopScreen.DATA_CLEANUP, DesktopScreen.PLAYBACK_SETTINGS,
-    DesktopScreen.PROXY_SETTINGS, DesktopScreen.DOWNLOAD_SETTINGS, DesktopScreen.NAV_CONFIG, DesktopScreen.GLASS_SETTINGS, DesktopScreen.READING_STATS,
+    DesktopScreen.PROXY_SETTINGS, DesktopScreen.DOWNLOAD_SETTINGS, DesktopScreen.NAV_CONFIG, DesktopScreen.GLASS_SETTINGS, DesktopScreen.APPEARANCE_SETTINGS, DesktopScreen.READING_STATS,
     DesktopScreen.REPLACE_RULES, DesktopScreen.SOURCE_TEST, DesktopScreen.EXTENSION_SETTINGS, DesktopScreen.SETUP_WIZARD, DesktopScreen.RECOMMENDATIONS,
     DesktopScreen.PREFERENCES, DesktopScreen.BACKUPS, DesktopScreen.UPDATED, DesktopScreen.SUGGESTIONS,
     DesktopScreen.BOOKMARKS, DesktopScreen.DOWNLOADS, DesktopScreen.CHANGELOG, DesktopScreen.CRASH_LOGS,
@@ -377,6 +386,7 @@ private fun Header(state: DesktopAppState, controller: DesktopController, enable
         DesktopScreen.DUPLICATES -> AndroidStrings["library_duplicates_title"]
         DesktopScreen.NAV_CONFIG -> AndroidStrings["main_screen_sections"]
         DesktopScreen.GLASS_SETTINGS -> desktopText("glass.title")
+        DesktopScreen.APPEARANCE_SETTINGS -> AndroidStrings["appearance"]
         DesktopScreen.EXTENSIONS -> desktopText("screens.extensions")
         DesktopScreen.DETAILS -> desktopText("screens.details")
         DesktopScreen.READER, DesktopScreen.NOVEL, DesktopScreen.VIDEO -> state.chapter?.title ?: desktopText("screens.reader")

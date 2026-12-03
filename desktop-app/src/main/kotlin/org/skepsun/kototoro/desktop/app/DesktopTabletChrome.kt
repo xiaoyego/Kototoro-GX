@@ -257,6 +257,9 @@ internal fun DesktopMorePanel(controller: DesktopController, enabled: Boolean, o
             SettingsValueRow(desktopText("more.interfaceStyle"), null, state.interfaceStyle.title, enabled,
                 { dialog = DesktopMoreDialog.INTERFACE_STYLE }, testTag = "interface-style")
             SettingsRowDivider()
+            SettingsValueRow(AndroidStrings["appearance"], desktopText("look.moreSummary"), null, enabled,
+                { controller.showAppearanceSettings() }, testTag = "appearance-settings-open")
+            SettingsRowDivider()
             SettingsValueRow(desktopText("glass.title"), desktopText("glass.moreSummary"), null, enabled,
                 { controller.showGlassSettings() }, testTag = "glass-settings-open")
             SettingsRowDivider()

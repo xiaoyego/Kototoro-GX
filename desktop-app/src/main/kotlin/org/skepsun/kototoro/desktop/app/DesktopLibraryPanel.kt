@@ -196,7 +196,7 @@ internal fun DesktopLibraryPanel(controller: DesktopController, state: DesktopAp
                     }
                     ContentGrid(entries.map { it.content }, enabled, controller.session.covers, controller::details,
                         groupOf = groups?.let { labels -> { content: org.skepsun.kototoro.core.source.SourceContent -> labels[content.id] } },
-                        progressOf = { progress[it.id] }, newChaptersOf = { newChapters[it.id] ?: 0 },
+                        progressOf = { if (state.look.readingIndicators) progress[it.id] else null }, newChaptersOf = { newChapters[it.id] ?: 0 },
                         pinnedOf = { pinned[it.id] == true },
                         selectedIds = checkedIds.takeIf { it.isNotEmpty() },
                         onToggleSelection = ::toggleSelection,
