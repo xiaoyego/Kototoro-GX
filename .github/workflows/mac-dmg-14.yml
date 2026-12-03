@@ -1,0 +1,18 @@
+name: Mac DMG (macos-14)
+
+# Fork variant: pushing a commit to the branch `mac-dmg` builds the Apple Silicon DMG of that commit. A manual run from
+# the Actions page only exists for workflows on the default branch, so the working branch is built through this one.
+on:
+  push:
+    branches: ['mac-dmg-14']
+
+jobs:
+  package:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-build.yml
+    with:
+      ref: ${{ github.sha }}
+      channel: nightly
+      runner: macos-14
+      compatibility-artifact: ''

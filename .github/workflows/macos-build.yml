@@ -38,6 +38,11 @@ on:
         required: false
         default: ''
         type: string
+      runner:
+        description: 'GitHub-hosted macOS arm64 runner label'
+        required: false
+        default: 'macos-15'
+        type: string
       # The Windows package artifact of the same run; the shared JVM compatibility JARs are taken from its ZIP.
       compatibility-artifact:
         required: true
@@ -68,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: ${{ inputs.runner || 'macos-15' }}
             arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
