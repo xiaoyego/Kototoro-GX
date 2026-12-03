@@ -1,0 +1,63 @@
+name: Desktop compile check
+
+# Fork variant: every push to the working branches compiles the desktop app (main and test sources) on a cheap Linux
+# runner, so a broken change is found in minutes instead of after a 30-minute macOS package build.
+on:
+  push:
+    branches: ['mac-only-fast-details', 'desktop/**']
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Set up packaging JDK 21
+        id: jdk21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Prepare Android SDK platform
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+
+      - name: Download upstream Windows package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/windows-package"
+          gh release download --repo Kototoro-app/Kototoro \
+            --pattern 'Kototoro-*-windows-x64-release.zip' --dir "$RUNNER_TEMP/windows-package"
+
+      - name: Extract pinned compatibility JARs
+        run: |
+          set -euo pipefail
+          archives=("$RUNNER_TEMP"/windows-package/*.zip)
+          test "${#archives[@]}" -eq 1 -a -f "${archives[0]}"
+          python3 desktop-app/prepare-compatibility.py "${archives[0]}" --output "$PWD/build/desktop-compatibility"
+
+      - name: Compile desktop app and tests
+        env:
+          JDK21: ${{ steps.jdk21.outputs.path }}
+        run: |
+          ./gradlew -PwithDesktopApp \
+            "-PmihonCompatibilityDirectory=$PWD/build/desktop-compatibility" -PmihonCompatibilityJavaVersion=21 \
+            :desktop-app:compileKotlin :desktop-app:compileTestKotlin \
+            "-Dorg.gradle.java.installations.paths=$JDK21,$JAVA_HOME" \
+            -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.daemon.jvmargs=-Xmx3g --max-workers=2 \
+            --no-configuration-cache --no-daemon --console=plain --stacktrace
