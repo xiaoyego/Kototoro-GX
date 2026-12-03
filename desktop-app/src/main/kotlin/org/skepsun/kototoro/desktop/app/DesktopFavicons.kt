@@ -97,7 +97,7 @@ internal class DesktopFavicons(
             if (cached != null) decode(cached)?.let { return remember(key, it) }
             runCatching { Files.deleteIfExists(stored) }
         }
-        val miss = directory.resolve("$hex.miss")
+        val miss = directory.resolve("$hex.miss2")
         if (Files.isRegularFile(miss)) {
             val stampedAt = runCatching { Files.getLastModifiedTime(miss).toMillis() }.getOrDefault(0L)
             if (clock() - stampedAt < MISS_TTL_MS) return rememberMiss(key)
@@ -160,7 +160,7 @@ internal class DesktopFavicons(
         synchronized(lock) { if (!closed) misses += key }
         runCatching {
             Files.createDirectories(directory)
-            val miss = directory.resolve("${imageKey(key.toByteArray(Charsets.UTF_8))}.miss")
+            val miss = directory.resolve("${imageKey(key.toByteArray(Charsets.UTF_8))}.miss2")
             Files.write(miss, clock().toString().toByteArray(Charsets.UTF_8))
         }
         return null
@@ -179,7 +179,10 @@ internal class DesktopFavicons(
 
     companion object {
         /** Android's `favicon_cache` forgets a source that has no icon after a while; a week is enough. */
-        private const val MISS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+        private const val MISS_TTL_MS = 24L * 60 * 60 * 1000
+        private const val BROWSER_AGENT =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/126.0.0.0 Safari/537.36"
         private const val MAX_ICON_BYTES = 512 * 1024
         private const val MAX_ICON_PIXELS = 1024
         private const val FETCH_TIMEOUT_MS = 10_000L
@@ -192,7 +195,9 @@ internal class DesktopFavicons(
             runCatching {
                 runInterruptible {
                     val request = Request.Builder().url(url)
-                        .header("Accept", "image/*,*/*;q=0.8")
+                        .header("Accept", "image/avif,image/webp,image/png,image/*,*/*;q=0.8")
+                        // OkHttp's own agent string is refused by most Cloudflare-fronted sites; a browser's is not.
+                        .header("User-Agent", BROWSER_AGENT)
                         .build()
                     client.newCall(request).execute().use { response ->
                         val body = response.body ?: return@use null
