@@ -136,7 +136,8 @@ internal fun DesktopGlobalSearchPage(controller: DesktopController, state: Deskt
                         modifier = Modifier.testTag("global-search-disabled")) { Text(AndroidStrings["search_disabled_sources"]) }
                 }
                 else -> ContentGrid(contents, enabled, controller.session.covers, open,
-                    groupOf = { groups[it.id] }, contentPadding = padding)
+                    groupOf = { groups[it.id] }, contentPadding = padding,
+                    gridSize = state.browseDisplay.gridSize)
             }
             if (search.pending.isNotEmpty()) Text(desktopText("globalSearch.pending", search.pending.size),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp).testTag("global-search-pending"))

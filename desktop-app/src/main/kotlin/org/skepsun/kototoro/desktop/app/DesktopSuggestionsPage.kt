@@ -131,6 +131,7 @@ internal fun DesktopSuggestionsPage(controller: DesktopController, state: Deskto
                 covers = controller.session.covers,
                 onOpen = controller::details,
                 listMode = state.libraryDisplay.listMode,
+                gridSize = state.libraryDisplay.gridSize,
                 captionOf = { item ->
                     state.suggestionReasons[item.id]?.let { (direction, reason) ->
                         org.skepsun.kototoro.core.ui.suggestions.suggestionReasonText(
