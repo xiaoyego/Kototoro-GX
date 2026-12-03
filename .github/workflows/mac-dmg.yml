@@ -1,10 +1,10 @@
 name: Mac DMG
 
-# Fork variant: pushing a tag named `mac-*` builds the Apple Silicon DMG of that commit. A manual run from the Actions
-# page only exists for workflows on the default branch, so the working branch is built through a tag instead.
+# Fork variant: pushing a commit to the branch `mac-dmg` builds the Apple Silicon DMG of that commit. A manual run from
+# the Actions page only exists for workflows on the default branch, so the working branch is built through this one.
 on:
   push:
-    tags: ['mac-*']
+    branches: ['mac-dmg']
 
 jobs:
   package:
