@@ -12,6 +12,8 @@ import org.skepsun.kototoro.list.ui.compose.GridSizeRange
 enum class DesktopDisplayPage(val modeKey: String, val sizeKey: String) {
     LIBRARY("library_display_mode", "library_grid_size"),
     HISTORY("history_display_mode", "history_grid_size"),
+    /** Android's other list sections keep their own mode and size as well (`ListDisplaySection`). */
+    BROWSE("browse_display_mode", "browse_grid_size"),
 }
 
 data class DesktopLibraryDisplay(val listMode: ListMode = ListMode.COMPACT_GRID, val gridSize: Int = 100) {
@@ -37,6 +39,13 @@ data class DesktopLibraryDisplay(val listMode: ListMode = ListMode.COMPACT_GRID,
                     else -> ListMode.COMPACT_GRID
                 },
             gridSize = ((values[KEY_GRID_SIZE] as? SourcePreferenceValue.Integer)?.value ?: 100).coerceIn(GridSizeRange),
+        )
+
+        /** One page's own options; a page that was never changed shows the default grid. */
+        fun of(values: Map<String, SourcePreferenceValue>, page: DesktopDisplayPage) = DesktopLibraryDisplay(
+            listMode = MODES.firstOrNull { it.name == (values[page.modeKey] as? SourcePreferenceValue.Text)?.value }
+                ?: ListMode.COMPACT_GRID,
+            gridSize = ((values[page.sizeKey] as? SourcePreferenceValue.Integer)?.value ?: 100).coerceIn(GridSizeRange),
         )
 
         /** The history shelf's own options, each falling back to the favourites shelf's until it is changed. */

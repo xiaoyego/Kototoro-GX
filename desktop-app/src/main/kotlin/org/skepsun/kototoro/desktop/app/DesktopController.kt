@@ -330,6 +330,8 @@ data class DesktopAppState(
         DesktopLibraryDisplay(),
     /** The history shelf's own display options. */
     val historyDisplay: DesktopLibraryDisplay = DesktopLibraryDisplay(),
+    /** The display options of the browse page (Android's `ListDisplaySection.BROWSE`). */
+    val browseDisplay: DesktopLibraryDisplay = DesktopLibraryDisplay(),
     /** Android's "show updated" feed menu item: whether the tracked-with-new-chapters block is drawn. */
     val feedDisplay: org.skepsun.kototoro.desktop.runtime.DesktopFeedDisplay =
         org.skepsun.kototoro.desktop.runtime.DesktopFeedDisplay(),
@@ -580,6 +582,7 @@ class DesktopController(
                 libraryPreferences.snapshot(),
             ),
             historyDisplay = DesktopLibraryDisplay.history(libraryPreferences.snapshot()),
+            browseDisplay = DesktopLibraryDisplay.of(libraryPreferences.snapshot(), DesktopDisplayPage.BROWSE),
             feedDisplay = org.skepsun.kototoro.desktop.runtime.DesktopFeedDisplay.from(
                 libraryPreferences.snapshot(),
             ),
@@ -3500,6 +3503,13 @@ class DesktopController(
     internal fun historyDisplay(display: DesktopLibraryDisplay) {
         mutableState.update { it.copy(historyDisplay = display) }
         if (!libraryPreferences.edit(SourcePreferenceEdit(changes = display.toPreferences(DesktopDisplayPage.HISTORY)))) {
+            mutableState.update { it.copy(error = desktopText("library.displaySaveFailed")) }
+        }
+    }
+
+    internal fun browseDisplay(display: DesktopLibraryDisplay) {
+        mutableState.update { it.copy(browseDisplay = display) }
+        if (!libraryPreferences.edit(SourcePreferenceEdit(changes = display.toPreferences(DesktopDisplayPage.BROWSE)))) {
             mutableState.update { it.copy(error = desktopText("library.displaySaveFailed")) }
         }
     }

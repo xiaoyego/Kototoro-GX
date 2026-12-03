@@ -581,6 +581,20 @@ private fun SourceResults(controller: DesktopController, state: DesktopAppState,
                         }
                     },
                 ),
+                // Android's "display options" of the browse list: layout mode and how many works fit a row.
+                TopBarActionItem(
+                    key = "display",
+                    icon = painterResource("icons/ic_grid.svg"),
+                    label = AndroidStrings["display_options"],
+                    enabled = enabled,
+                    modifier = Modifier.testTag("browse-display"),
+                    menu = { _ ->
+                        Column(Modifier.width(360.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            DisplayOptionsContent(state.browseDisplay, enabled, controller::browseDisplay)
+                        }
+                    },
+                ),
                 TopBarActionItem(
                     key = "filters",
                     icon = painterResource("icons/ic_filter_menu.svg"),
@@ -649,6 +663,7 @@ private fun SourceResults(controller: DesktopController, state: DesktopAppState,
                     retryModifier = Modifier.testTag("browse-retry"),
                 )
                 else -> ContentGrid(visibleItems, enabled, controller.session.covers, controller::details,
+                    listMode = state.browseDisplay.listMode, gridSize = state.browseDisplay.gridSize,
                     onReachEnd = { controller.browseNextPage() }, endReached = state.browseExhausted,
                     endLabel = desktopText("browse.noMorePages"),
                     contentPadding = PaddingValues(top = barTop))

@@ -414,30 +414,7 @@ private fun LibraryDisplayOptions(display: DesktopLibraryDisplay, enabled: Boole
                         event.key == androidx.compose.ui.input.key.Key.Escape).also { if (it) open = false }
                 },
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                org.skepsun.kototoro.list.ui.compose.DisplayOptionsHeader(
-                    title = AndroidStrings["display_options"],
-                    summary = AndroidStrings["display_options_live_summary"],
-                )
-                Text(AndroidStrings["list_mode"], style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val labels = remember { AndroidStrings.array("list_modes") }
-                org.skepsun.kototoro.list.ui.compose.DisplayModeOptions(
-                    currentListMode = display.listMode,
-                    onListModeSelected = { if (enabled) onChange(display.copy(listMode = it)) },
-                    label = { labels.getOrNull(it.ordinal) ?: it.name },
-                    icon = { mode -> painterResource(when (mode) {
-                        org.skepsun.kototoro.core.prefs.ListMode.LIST -> "icons/ic_list.svg"
-                        org.skepsun.kototoro.core.prefs.ListMode.DETAILED_LIST -> "icons/ic_list_detailed.svg"
-                        org.skepsun.kototoro.core.prefs.ListMode.COMPACT_GRID -> "icons/ic_grid_compact.svg"
-                        else -> "icons/ic_grid.svg"
-                    }) },
-                    modes = DesktopLibraryDisplay.MODES,
-                )
-                if (display.listMode.isGrid) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f))
-                    org.skepsun.kototoro.list.ui.compose.GridSizeOption(AndroidStrings["grid_size"], display.gridSize,
-                        { if (enabled) onChange(display.copy(gridSize = it)) })
-                }
+                DisplayOptionsContent(display, enabled, onChange)
             }
         }
     }
@@ -483,4 +460,34 @@ private fun FacetIcon(path: String) {
 private fun FacetOptionIcon(checked: Boolean) {
     if (checked) Icon(painterResource("icons/ic_check.svg"), null, tint = MaterialTheme.colorScheme.primary)
     else Spacer(Modifier.size(24.dp))
+}
+
+/** The shared display options (mode chips and grid size) one page offers; the library, history and browse pages use it. */
+@Composable
+internal fun ColumnScope.DisplayOptionsContent(display: DesktopLibraryDisplay, enabled: Boolean,
+    onChange: (DesktopLibraryDisplay) -> Unit) {
+    org.skepsun.kototoro.list.ui.compose.DisplayOptionsHeader(
+        title = AndroidStrings["display_options"],
+        summary = AndroidStrings["display_options_live_summary"],
+    )
+    Text(AndroidStrings["list_mode"], style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val labels = remember { AndroidStrings.array("list_modes") }
+    org.skepsun.kototoro.list.ui.compose.DisplayModeOptions(
+        currentListMode = display.listMode,
+        onListModeSelected = { if (enabled) onChange(display.copy(listMode = it)) },
+        label = { labels.getOrNull(it.ordinal) ?: it.name },
+        icon = { mode -> painterResource(when (mode) {
+            org.skepsun.kototoro.core.prefs.ListMode.LIST -> "icons/ic_list.svg"
+            org.skepsun.kototoro.core.prefs.ListMode.DETAILED_LIST -> "icons/ic_list_detailed.svg"
+            org.skepsun.kototoro.core.prefs.ListMode.COMPACT_GRID -> "icons/ic_grid_compact.svg"
+            else -> "icons/ic_grid.svg"
+        }) },
+        modes = DesktopLibraryDisplay.MODES,
+    )
+    if (display.listMode.isGrid) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f))
+        org.skepsun.kototoro.list.ui.compose.GridSizeOption(AndroidStrings["grid_size"], display.gridSize,
+            { if (enabled) onChange(display.copy(gridSize = it)) })
+    }
 }
