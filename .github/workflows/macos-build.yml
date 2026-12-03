@@ -43,6 +43,11 @@ on:
         required: false
         default: 'macos-15'
         type: string
+      arch:
+        description: 'Architecture label of that runner (arm64 or x64)'
+        required: false
+        default: 'arm64'
+        type: string
       # The Windows package artifact of the same run; the shared JVM compatibility JARs are taken from its ZIP.
       compatibility-artifact:
         required: true
@@ -74,7 +79,7 @@ jobs:
       matrix:
         include:
           - runner: ${{ inputs.runner || 'macos-15' }}
-            arch: arm64
+            arch: ${{ inputs.arch || 'arm64' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
