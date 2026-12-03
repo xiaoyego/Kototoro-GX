@@ -1,4 +1,4 @@
-name: Mac DMG (macos-14)
+name: Mac DMG (macos-26)
 
 # Fork variant: pushing a commit to the branch `mac-dmg` builds the Apple Silicon DMG of that commit. A manual run from
 # the Actions page only exists for workflows on the default branch, so the working branch is built through this one.
@@ -14,5 +14,5 @@ jobs:
     with:
       ref: ${{ github.sha }}
       channel: nightly
-      runner: macos-14
+      runner: macos-26
       compatibility-artifact: ''
