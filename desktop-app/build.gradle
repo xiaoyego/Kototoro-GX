@@ -424,6 +424,7 @@ dependencies {
     implementation project(':reader-novel')
     // The WebDAV sync protocol and its remote catalog/retention rules are shared with Android, not reimplemented here.
     implementation project(':core-net')
+    implementation project(':core-local')
     implementation libs.ktor.client.java
     implementation libs.onnxruntime.desktop
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:${libs.versions.coroutines.get()}"

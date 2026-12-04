@@ -39,6 +39,12 @@ enum class DesktopNavItem {
      * unavailable item instead of hiding it ([isAvailable]).
      */
     SUGGESTIONS,
+
+    /** Android's `NavItem.LOCAL` (本地): imported files and saved chapters. Off by default, like Android. */
+    LOCAL,
+
+    /** Android's `NavItem.DISCOVER` (发现): tracking sites' rankings and airing lists. Off by default. */
+    DISCOVER,
     ;
 
     /** Android's `NavItem.isAvailable`: the recommendations destination needs recommendations to point at. */
@@ -68,7 +74,7 @@ private val desktopNavItemAliases: Map<String, DesktopNavItem> = mapOf(
  * They are skipped on purpose rather than by accident: a stored document may carry them, and the rest of it must still
  * be honoured. Keeping the list here means the skip is a decision someone can find, not a `mapNotNull` side effect.
  */
-private val desktopNavItemsWithoutPage: Set<String> = setOf("LOCAL", "DISCOVER")
+private val desktopNavItemsWithoutPage: Set<String> = emptySet()
 
 /** The default order, matching the rail Android's tablet shell ships and the Windows shell drew before this page. */
 val defaultDesktopNavItems = listOf(

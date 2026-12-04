@@ -192,6 +192,17 @@ class DesktopSession private constructor(
     internal suspend fun importJsonDocument(content: String, locator: String, title: String?) =
         org.skepsun.kototoro.tvbox.TvBoxImport.importDocument(jsonHttp, content, locator, title)
 
+    /**
+     * Android's local sources (`LOCAL` / `LOCAL_NOVEL` / `LOCAL_VIDEO`) through the shared `core-local` runtime iOS
+     * uses: imported CBZ/ZIP, EPUB, TXT and video files are copied under `<data>/local/items/<id>/`, and the pictures
+     * the readers ask for land in the same content-addressed image directory every other runtime writes to.
+     */
+    internal val localRuntime = org.skepsun.kototoro.local.shared.LocalSourceRuntime(
+        root = okio.Path.Companion.run { storage.paths.root.resolve("local").toOkioPath() },
+        imageDirectory = okio.Path.Companion.run { storage.paths.images.toOkioPath() },
+        decodeLegacyText = ::decodeLegacyLocalText,
+    )
+
     val sources: SourceRuntime = SourceProtocolClient(
         SourceEndpoint(
             RoutedSourceRuntime(listOf(
@@ -201,6 +212,7 @@ class DesktopSession private constructor(
                 RoutedSourceRuntime.Route(cloudstreamRuntime::owns, cloudstreamRuntime),
                 RoutedSourceRuntime.Route(org.skepsun.kototoro.tvbox.MacCmsSourceRuntime::owns, tvboxRuntime),
                 RoutedSourceRuntime.Route(DesktopLegadoSourceRuntime::owns, legadoRuntime),
+                RoutedSourceRuntime.Route(org.skepsun.kototoro.local.shared.LocalSourceRuntime::owns, localRuntime),
             )),
             sourceDiagnostics::record,
         ),
@@ -215,6 +227,7 @@ class DesktopSession private constructor(
             ?: parsers.sources().firstOrNull { it.source.name == name }?.source
             ?: cloudstream.sources().firstOrNull { it.name == name }?.let(CloudstreamSourceRuntime::sourceRef)
             ?: jsonSourceCache.firstOrNull { it.id == name }?.let(::jsonSourceRef)
+            ?: localSourceRef(name)
     }
     /** New-chapter tracking with Android's rules; details refresh through the normal source protocol. */
     val tracker = org.skepsun.kototoro.desktop.runtime.DesktopTracker(
@@ -559,7 +572,8 @@ class DesktopSession private constructor(
     }
     internal val covers = DesktopCovers(storage.paths.images, storage.preferences.open("desktop_covers")) {
         content, large ->
-        try {
+        // A discover card is a tracking-site entry, not a source's work: its cover is a plain image URL.
+        if (content.source.name.startsWith(DISCOVER_SOURCE_PREFIX)) downloadedCover(content, large) else try {
             downloadRequest { sources.fetchCover(content, large) }
         } catch (error: SourceRemoteException) {
             // JSON/TVBox sources have no cover operation: they only name a URL, which Android also loads directly.
@@ -941,6 +955,26 @@ class InstalledExtension(val label: String, val sources: List<SourceListing>)
 private const val PAGE_LIST_TTL_MILLIS = 10 * 60 * 1000L
 private const val PARSER_KEY_PREFIX = "parser:"
 private const val CLOUDSTREAM_KEY_PREFIX = "cloudstream:"
+/** The local source of a stored work, so favourites and history of imported files resolve like any other source. */
+internal fun localSourceRef(name: String): SourceRef? = with(org.skepsun.kototoro.local.shared.LocalSourceRuntime) {
+    listOf(MANGA, NOVEL, VIDEO).firstOrNull { it.name == name }
+}
+
+/**
+ * A TXT file that is not UTF-8: Chinese novels are mostly GB18030 or Big5, the two encodings iOS tries as well. A
+ * decoder that has to substitute characters did not fit the bytes, so the next one is tried.
+ */
+private fun decodeLegacyLocalText(bytes: ByteArray): String? {
+    for (name in listOf("GB18030", "Big5-HKSCS", "Big5")) {
+        val charset = runCatching { java.nio.charset.Charset.forName(name) }.getOrNull() ?: continue
+        val decoder = charset.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        runCatching { decoder.decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull()?.let { return it }
+    }
+    return null
+}
+
 /** The same plain-HTTP target Android's proxy page tests against. */
 private const val PROXY_TEST_URL = "http://neverssl.com"
 

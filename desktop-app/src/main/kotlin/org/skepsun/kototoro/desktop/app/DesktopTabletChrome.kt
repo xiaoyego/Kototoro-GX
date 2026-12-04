@@ -60,6 +60,8 @@ internal fun DesktopNavigationRail(controller: DesktopController, state: Desktop
         DesktopScreen.BOOKMARKS -> desktopNavItemId(DesktopNavItem.BOOKMARKS)
         DesktopScreen.UPDATED -> desktopNavItemId(DesktopNavItem.UPDATED)
         DesktopScreen.SUGGESTIONS -> desktopNavItemId(DesktopNavItem.SUGGESTIONS)
+        DesktopScreen.LOCAL -> desktopNavItemId(DesktopNavItem.LOCAL)
+        DesktopScreen.DISCOVER -> desktopNavItemId(DesktopNavItem.DISCOVER)
         else -> DESKTOP_NAV_MORE_ID
     }
     val updates = state.feed.updateRowsByOwnerId.size
@@ -72,6 +74,8 @@ internal fun DesktopNavigationRail(controller: DesktopController, state: Desktop
         desktopNavItemId(DesktopNavItem.BOOKMARKS) -> controller.showBookmarks()
         desktopNavItemId(DesktopNavItem.UPDATED) -> controller.showUpdates()
         desktopNavItemId(DesktopNavItem.SUGGESTIONS) -> controller.showSuggestions()
+        desktopNavItemId(DesktopNavItem.LOCAL) -> controller.showLocal()
+        desktopNavItemId(DesktopNavItem.DISCOVER) -> controller.showDiscover()
         else -> controller.more()
     } }
     // Re-selecting "browse" inside a source goes back to the source grid, like Android's tab re-tap.
@@ -98,6 +102,8 @@ internal fun DesktopNavigationRail(controller: DesktopController, state: Desktop
                     desktopNavItemId(DesktopNavItem.BOOKMARKS) -> "ic_bookmark"
                     desktopNavItemId(DesktopNavItem.UPDATED) -> "ic_updated"
                     desktopNavItemId(DesktopNavItem.SUGGESTIONS) -> "ic_suggestion"
+                    desktopNavItemId(DesktopNavItem.LOCAL) -> "ic_storage"
+                    desktopNavItemId(DesktopNavItem.DISCOVER) -> "ic_star_small"
                     else -> "ic_more_vert"
                 }
                 androidx.compose.material3.BadgedBox(badge = {
@@ -145,6 +151,8 @@ internal fun desktopNavItemId(item: DesktopNavItem): Int = when (item) {
     DesktopNavItem.BOOKMARKS -> 6
     DesktopNavItem.UPDATED -> 7
     DesktopNavItem.SUGGESTIONS -> 8
+    DesktopNavItem.LOCAL -> 9
+    DesktopNavItem.DISCOVER -> 10
 }
 
 /** The label the rail and the configuration page both draw; the same words the desktop catalog gave each tab. */
@@ -160,6 +168,9 @@ internal fun desktopNavItemLabel(item: DesktopNavItem): String = when (item) {
     DesktopNavItem.UPDATED -> AndroidStrings["updated"]
     // Android's `NavItem.SUGGESTIONS` label is `R.string.suggestions`.
     DesktopNavItem.SUGGESTIONS -> AndroidStrings["suggestions"]
+    // Android's `NavItem.LOCAL` / `NavItem.DISCOVER` labels.
+    DesktopNavItem.LOCAL -> AndroidStrings["on_device"]
+    DesktopNavItem.DISCOVER -> AndroidStrings["discover"]
 }
 
 /**

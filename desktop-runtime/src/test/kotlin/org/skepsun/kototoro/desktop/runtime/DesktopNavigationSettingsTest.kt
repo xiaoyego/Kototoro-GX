@@ -103,6 +103,8 @@ class DesktopNavigationSettingsTest {
                 DesktopNavItem.BOOKMARKS,
                 DesktopNavItem.UPDATED,
                 DesktopNavItem.SUGGESTIONS,
+                DesktopNavItem.LOCAL,
+                DesktopNavItem.DISCOVER,
             ),
             settings.available,
         )

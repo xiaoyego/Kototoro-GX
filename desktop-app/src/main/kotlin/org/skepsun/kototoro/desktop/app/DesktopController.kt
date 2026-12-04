@@ -122,7 +122,8 @@ private const val SEARCH_HISTORY_KEY = "history"
 
 /** Lists that open details as a floating preview and get it back on dismiss. */
 internal val DetailsOrigins = setOf(DesktopScreen.HOME, DesktopScreen.FEED, DesktopScreen.EXPLORE, DesktopScreen.LIBRARY,
-    DesktopScreen.HISTORY, DesktopScreen.BOOKMARKS, DesktopScreen.UPDATED, DesktopScreen.SUGGESTIONS, DesktopScreen.SEARCH)
+    DesktopScreen.HISTORY, DesktopScreen.BOOKMARKS, DesktopScreen.UPDATED, DesktopScreen.SUGGESTIONS, DesktopScreen.SEARCH,
+    DesktopScreen.LOCAL, DesktopScreen.DISCOVER)
 
 /** The JVM's display locale, matched against branch names as Android matches its locale list. */
 internal fun desktopChapterBranchLocales(): List<ChapterBranchLocale> =
@@ -171,7 +172,7 @@ enum class DesktopScreen {
     RECOMMENDATIONS, EXTENSIONS, READER_SETTINGS, SOURCE_SETTINGS, TAG_BLACKLIST, READING_STATS, MORE, STORAGE,
     PLAYBACK_SETTINGS, PROXY_SETTINGS, CHANGELOG, CRASH_LOGS, REPLACE_RULES, DICTIONARY_RULES,
     DOWNLOAD_SETTINGS, NAV_CONFIG, DATA_CLEANUP, SERVICES, SETUP_WIZARD, SOURCE_TEST, EXTENSION_SETTINGS, BOOKMARKS, UPDATED, SUGGESTIONS,
-    SEARCH, DUPLICATES, GLASS_SETTINGS, APPEARANCE_SETTINGS,
+    SEARCH, DUPLICATES, GLASS_SETTINGS, APPEARANCE_SETTINGS, LOCAL, DISCOVER,
 }
 
 /**
@@ -569,6 +570,12 @@ class DesktopController(
         saveSwitches = ::servicesSettings,
         scope = scope,
     )
+
+    /** Android's on-device page (imports and saved chapters); its own flow, off the operation gate. */
+    internal val localShelf = DesktopLocalShelf(session, scope)
+
+    /** Android's discover page over the public tracking APIs; its own flow and HTTP client. */
+    internal val discover = DesktopDiscover(session.proxy, session.storage.preferences.open("desktop_discover"), scope)
 
     init {
         // The saved language applies before the first screen is composed; `--lang` outranks it for this run.
@@ -3073,6 +3080,15 @@ class DesktopController(
      * rail reads the same table, so entering the page only reloads it — nothing is generated unless the page's refresh
      * asks for it, exactly like Android's screen next to its worker.
      */
+    fun showLocal() = navigate {
+        mutableState.update { it.copy(screen = DesktopScreen.LOCAL, content = null, detailsOrigin = null) }
+        localShelf.refresh()
+    }
+
+    fun showDiscover() = navigate {
+        mutableState.update { it.copy(screen = DesktopScreen.DISCOVER, content = null, detailsOrigin = null) }
+    }
+
     fun showSuggestions() = navigate {
         val items = session.suggestions.suggestions()
         val reasons = session.library.suggestionReasons()
@@ -4666,6 +4682,7 @@ class DesktopController(
         session.browserChallenges?.close()
         job.cancelAndJoin()
         runCatching { community.close() }
+        runCatching { discover.close() }
         withContext(NonCancellable + Dispatchers.IO) {
             try { gate.withLock { continuous.flush(); novelOperations.flush(); videoOperations.flush() } }
             finally {

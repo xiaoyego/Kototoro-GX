@@ -536,7 +536,7 @@ internal class DesktopCommunity(
  * The proxy page's credentials for the JDK client: it asks a `java.net.Authenticator` where OkHttp asks its own. Only an
  * HTTP proxy challenges; a server's own challenge gets nothing from here.
  */
-private class DesktopProxyCredentials(
+internal class DesktopProxyCredentials(
     private val proxy: org.skepsun.kototoro.desktop.runtime.DesktopProxy,
 ) : java.net.Authenticator() {
     override fun getPasswordAuthentication(): java.net.PasswordAuthentication? {
