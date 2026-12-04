@@ -126,8 +126,8 @@ class DesktopFaviconsTest {
                 assertNull(favicons.load(source))
                 assertEquals(asked, site.total())
             }
-            assertTrue(Files.list(directory).use { files -> files.anyMatch { it.toString().endsWith(".miss2") } })
-            // A week later the miss is stale and the source gets another chance.
+            assertTrue(Files.list(directory).use { files -> files.anyMatch { it.toString().endsWith(".miss3") } })
+            // A day later the miss is stale and the source gets another chance.
             val later = DesktopFavicons(directory, ::fetch, { emptyList() }, clock = { System.currentTimeMillis() + WEEK })
             later.use { favicons -> assertNotNull(favicons.load(source)) }
         } finally {

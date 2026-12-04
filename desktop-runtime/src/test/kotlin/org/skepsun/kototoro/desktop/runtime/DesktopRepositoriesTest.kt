@@ -179,6 +179,21 @@ class DesktopRepositoriesTest {
     }
 
     @Test
+    fun `installed extensions find their icon beside a saved repository index`() = runBlocking<Unit> {
+        serve(mapOf("/repo/index.pb" to encoded(index))).use { server ->
+            val root = directory.resolve("icons")
+            FileSourcePreferenceStore(root.resolve("prefs")).use { store ->
+                DesktopRepositories(root, store.open("repos")).use { repos ->
+                    repos.fetch(server.url + "/repo/index.pb")
+                    assertEquals(listOf(server.url + "/repo/icon/fixture.extension.png"),
+                        repos.repositoryIcons("fixture.extension"))
+                    assertEquals(emptyList<String>(), repos.repositoryIcons("../escape"))
+                }
+            }
+        }
+    }
+
+    @Test
     fun `parser records written before versions were kept still decode`() {
         val legacy = SourceProtocolJson.decodeFromString<DesktopParserRecord>(
             """{"id":"org.skepsun.kototoro.parsers","path":"/plugins/a.jar","sha256":"abc"}""")

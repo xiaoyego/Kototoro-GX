@@ -97,7 +97,7 @@ internal class DesktopFavicons(
             if (cached != null) decode(cached)?.let { return remember(key, it) }
             runCatching { Files.deleteIfExists(stored) }
         }
-        val miss = directory.resolve("$hex.miss2")
+        val miss = directory.resolve("$hex.miss3")
         if (Files.isRegularFile(miss)) {
             val stampedAt = runCatching { Files.getLastModifiedTime(miss).toMillis() }.getOrDefault(0L)
             if (clock() - stampedAt < MISS_TTL_MS) return rememberMiss(key)
@@ -160,7 +160,7 @@ internal class DesktopFavicons(
         synchronized(lock) { if (!closed) misses += key }
         runCatching {
             Files.createDirectories(directory)
-            val miss = directory.resolve("${imageKey(key.toByteArray(Charsets.UTF_8))}.miss2")
+            val miss = directory.resolve("${imageKey(key.toByteArray(Charsets.UTF_8))}.miss3")
             Files.write(miss, clock().toString().toByteArray(Charsets.UTF_8))
         }
         return null
@@ -178,7 +178,7 @@ internal class DesktopFavicons(
     }
 
     companion object {
-        /** Android's `favicon_cache` forgets a source that has no icon after a while; a week is enough. */
+        /** Android's `favicon_cache` forgets a source that has no icon after a while; a day is enough. */
         private const val MISS_TTL_MS = 24L * 60 * 60 * 1000
         private const val BROWSER_AGENT =
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) " +

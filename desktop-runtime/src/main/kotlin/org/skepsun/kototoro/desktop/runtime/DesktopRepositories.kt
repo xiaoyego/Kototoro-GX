@@ -140,7 +140,10 @@ class DesktopRepositories(
             fun resolved(address: String) = address.takeIf(String::isNotBlank)?.let {
                 repositoryUri(resourceBase.resolve(it).toString()).toString()
             }.orEmpty()
-            row.copy(resources = row.resources.copy(jarUrl = resolved(row.resources.jarUrl), apkUrl = resolved(row.resources.apkUrl)))
+            row.copy(resources = row.resources.copy(
+                jarUrl = resolved(row.resources.jarUrl), apkUrl = resolved(row.resources.apkUrl),
+                iconUrl = resolved(row.resources.iconUrl),
+            ))
         }
         val repository = DesktopRepository(actual.toString(), index.name, index.signingKey)
         val updated = repositories.filterNot { it.indexUrl == repository.indexUrl } + repository
@@ -257,6 +260,24 @@ class DesktopRepositories(
      */
     fun packagedIcon(sha256: String): Path? =
         DesktopExtensionIcons.pathOf(artifacts.resolve("$sha256.jar")).takeIf { Files.isRegularFile(it) }
+
+    /**
+     * Where the saved repositories publish the icon of [packageName]: Mihon's `<repo>/icon/<package>.png`, the address
+     * Android's extension list shows. An extension installed before APK icons were extracted (or from a jar-only
+     * repository) still gets its real icon this way instead of guessing the site's favicon. Unknown packages simply
+     * answer 404, so every saved repository is offered and the first image wins.
+     */
+    fun repositoryIcons(packageName: String): List<String> {
+        if (!packageName.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+"))) return emptyList()
+        return repositories.mapNotNull { repository ->
+            runCatching {
+                val index = repositoryUri(repository.indexUrl)
+                val last = index.path.substringAfterLast('/')
+                val base = if ('.' in last) index.resolve(".") else URI(index.toString().trimEnd('/') + "/")
+                mirror(base.resolve("icon/$packageName.png").toString())
+            }.getOrNull()
+        }.distinct()
+    }
 
     /** A Cloudstream `.cs3`, kept as published (its DEX is converted when loaded); [id] defaults to the file name. */
     suspend fun importCloudstreamPlugin(path: Path, id: String = DesktopExtensionFiles.cloudstreamPluginId(path.fileName.toString())):

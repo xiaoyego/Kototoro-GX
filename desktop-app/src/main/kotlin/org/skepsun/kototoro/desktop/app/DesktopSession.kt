@@ -143,6 +143,15 @@ class DesktopSession private constructor(
         listing.iconUrl?.takeIf(String::isNotBlank)?.let(candidates::add)
         val name = listing.source.name
         if (parsers.owns(name)) runCatching { parserRuntime.favicons(name) }.getOrNull()?.let(candidates::addAll)
+        when (listing.ecosystem) {
+            // Android's extension list draws `<repo>/icon/<package>.png`; that is the real icon when the APK's was lost.
+            SourceEcosystem.MIHON, SourceEcosystem.TSUNDOKU, SourceEcosystem.ANIYOMI -> runCatching {
+                registry.installed()
+                    .filter { extension -> extension.sources.any { it.source.name == name } }
+                    .flatMap { extension -> repositories.repositoryIcons(extension.metadata.packageName) }
+            }.getOrNull()?.let(candidates::addAll)
+            else -> Unit
+        }
         return candidates.distinct()
     }
 
